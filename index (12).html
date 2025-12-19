@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pody 🤖</title>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: #111b21; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            height: 100vh; 
+            margin: 0; 
+            color: #e9edef;
+            overflow: hidden;
+        }
+
+        .chat-container { 
+            width: 100%; 
+            max-width: 500px; 
+            height: 95vh; 
+            background: #222e35; 
+            display: flex; 
+            flex-direction: column; 
+            border-radius: 15px; 
+            overflow: hidden; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5); 
+        }
+
+        /* --- شعار Pody 🤖 المنور --- */
+        .pody-header {
+            text-align: center;
+            padding: 15px;
+            font-size: 28px;
+            font-weight: 900;
+            background: #202c33;
+            border-bottom: 2px solid #313d45;
+            animation: neon-glow 3s infinite;
+        }
+
+        @keyframes neon-glow {
+            0% { color: #8e44ad; text-shadow: 0 0 10px #8e44ad; } 
+            25% { color: #00a884; text-shadow: 0 0 10px #00a884; } 
+            50% { color: #3498db; text-shadow: 0 0 10px #3498db; } 
+            75% { color: #e74c3c; text-shadow: 0 0 10px #e74c3c; } 
+            100% { color: #8e44ad; text-shadow: 0 0 10px #8e44ad; }
+        }
+
+        #chat-window { 
+            flex: 1; 
+            overflow-y: auto; 
+            padding: 15px; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 12px; 
+            background: #0b141a; 
+            position: relative; 
+        }
+
+        #chat-window::before {
+            content: "pody";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 100px;
+            font-weight: 900;
+            color: rgba(155, 89, 182, 0.08); 
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .msg { padding: 10px 15px; border-radius: 15px; max-width: 80%; line-height: 1.4; font-size: 16px; position: relative; z-index: 1; }
+        .bot { align-self: flex-start; background: #202c33; color: #e9edef; border-top-right-radius: 5px; }
+        .user { align-self: flex-end; background: #005c4b; color: #e9edef; border-top-left-radius: 5px; }
+
+        .input-bar { padding: 12px; display: flex; gap: 10px; background: #202c33; }
+        input { flex: 1; padding: 12px 18px; border-radius: 25px; border: none; outline: none; background: #2a3942; color: #fff; font-size: 16px; }
+        button { border: none; width: 45px; height: 45px; border-radius: 50%; background: #00a884; color: white; cursor: pointer; display: flex; justify-content: center; align-items: center; font-size: 20px;}
+
+        button.option-btn { padding: 10px 15px; border: 1px solid #00a884; border-radius: 10px; background: rgba(0, 168, 132, 0.1); color: #00a884; cursor: pointer; margin-top: 5px; width: 100%; font-weight: bold; transition: 0.3s; z-index: 2; }
+        button.option-btn:hover { background: #00a884; color: white; }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="pody-header">Pody 🤖</div>
+    
+    <div id="chat-window"></div>
+    <div class="input-bar">
+        <input type="text" id="user-input" placeholder="اكتب 'يلا نلعب'..." onkeypress="if(event.key==='Enter') handleInput()">
+        <button onclick="handleInput()">➤</button>
+    </div>
+</div>
+
+<script>
+const chatWindow = document.getElementById('chat-window');
+const inputField = document.getElementById('user-input');
+
+// قاعدة البيانات الـ 100 سؤال
+const allQuestions = [
+  {q:"مصر أم الدنيا؟", options:["صح","غلط"], answer:0},
+  {q:"كام 2 + 2؟", options:["3","4","5"], answer:1},
+  {q:"اكبر نهر في مصر؟", options:["النيل","الفرات","السنغال"], answer:0},
+  {q:"العاصمة؟", options:["القاهرة","الإسكندرية","الجيزة"], answer:0},
+  {q:"الاهلي ولا الزمالك؟", options:["الاهلي","الزمالك"], answer:0},
+  {q:"اكبر كوكب في المجموعة الشمسية؟", options:["المريخ","الأرض","المشتري"], answer:2},
+  {q:"عدد أيام الأسبوع؟", options:["5","7","6"], answer:1},
+  {q:"لغة مصر الرسمية؟", options:["انجليزي","عربي","فرنسي"], answer:1},
+  {q:"أسرع حيوان؟", options:["حصان","فهد","سلحفاة"], answer:1},
+  {q:"أصغر قارة؟", options:["آسيا","أستراليا","أوروبا"], answer:1},
+  {q:"اكبر دولة في العالم؟", options:["روسيا","مصر","الصين"], answer:0},
+  {q:"أشهر لعبة كرة قدم في مصر؟", options:["فيفا","بيس","كورة"], answer:2},
+  {q:"الطعام الشعبي المصري؟", options:["كشري","بيتزا","برجر"], answer:0},
+  {q:"العملة المصرية؟", options:["دينار","جنيه","ريال"], answer:1},
+  {q:"اكبر هرم؟", options:["خوفو","منكاور","خفرع"], answer:0},
+  {q:"نهر النيل طويل؟", options:["صح","غلط"], answer:0},
+  {q:"مؤسس مصر الحديثة؟", options:["عبد الناصر","محمد علي","فاروق"], answer:1},
+  {q:"اختر اللون المصري الوطني؟", options:["أحمر","أبيض","أسود"], answer:0},
+  {q:"الرياضة الشعبية في مصر؟", options:["كرة القدم","التنس","الكاراتيه"], answer:0},
+  {q:"أشهر نكتة مصرية؟", options:["ضحك","بكاء","غناء"], answer:0},
+  {q:"اكبر صحراء؟", options:["الصحراء الكبرى","ساحلية","أسترالية"], answer:0},
+  {q:"كم عدد القارات؟", options:["5","6","7"], answer:2},
+  {q:"أشهر نهر في العالم؟", options:["النيل","الأمازون","اليانغتسي"], answer:1},
+  {q:"أشهر فاكهة؟", options:["تفاح","مانجو","برتقال"], answer:0},
+  {q:"مصر فيها كم محافظة؟", options:["25","27","30"], answer:1},
+  {q:"أفضل أكلة مصرية؟", options:["ملوخية","بيتزا","برجر"], answer:0},
+  {q:"أشهر لاعب كرة قدم؟", options:["ميسي","محمد صلاح","رونالدو"], answer:1},
+  {q:"اكتر مدينة سياحية؟", options:["القاهرة","شرم الشيخ","الإسكندرية"], answer:1},
+  {q:"أسرع وسيلة نقل؟", options:["سيارة","قطار","طائرة"], answer:2},
+  {q:"اللغة الأم؟", options:["عربي","انجليزي","فرنسي"], answer:0},
+  {q:"أشهر رياضة مائية؟", options:["سباحة","تجديف","كرة طائرة"], answer:0},
+  {q:"أشهر رياضة جماعية؟", options:["كرة القدم","كرة اليد","الكاراتيه"], answer:0},
+  {q:"أكبر كوكب؟", options:["المشتري","المريخ","الأرض"], answer:0},
+  {q:"أصغر دولة في العالم؟", options:["موناكو","مصر","اليابان"], answer:0},
+  {q:"أشهر نوع موسيقى في مصر؟", options:["شعبية","روك","جاز"], answer:0},
+  {q:"أشهر طائر في مصر؟", options:["الحمام","النسر","العصفور"], answer:2},
+  {q:"أشهر لعبة للأطفال؟", options:["ليغو","دمى","كرة"], answer:0},
+  {q:"أشهر مشروب شعبي؟", options:["شاي","قهوة","نسكافيه"], answer:0},
+  {q:"كم عدد الكواكب؟", options:["7","8","9"], answer:1},
+  {q:"أكبر بحيرة في مصر؟", options:["ناصر","البحيرة المرة","بردويل"], answer:0},
+  {q:"أشهر مهرجان؟", options:["المهرجان الدولي","عيد الربيع","الكريسماس"], answer:0},
+  {q:"أشهر مسلسل مصري؟", options:["باب الحارة","رامز","الاختيار"], answer:2},
+  {q:"الرياضة المفضلة؟", options:["كرة القدم","كرة السلة","التنس"], answer:0},
+  {q:"أشهر طعام في رمضان؟", options:["كشري","حواوشي","فطير"], answer:2},
+  {q:"أشهر فريق كرة قدم عربي؟", options:["الاهلي","الزمالك","الاتحاد"], answer:0},
+  {q:"أشهر جزيرة مصرية؟", options:["رأس محمد","شرم الشيخ","دهب"], answer:1},
+  {q:"أشهر شخصية كرتونية؟", options:["سبونج بوب","توم وجيري","باو باو"], answer:0},
+  {q:"أشهر لعبة ورق؟", options:["طرنيب","بور","بلاك جاك"], answer:0},
+  {q:"أشهر فيلم مصري؟", options:["عمارة يعقوبيان","الكيت كات","الجزيرة"], answer:0},
+  {q:"أشهر لاعب عالمي؟", options:["ميسي","محمد صلاح","رونالدو"], answer:0},
+  {q:"أشهر مدينة سياحية؟", options:["شرم الشيخ","الأقصر","الغردقة"], answer:0},
+  {q:"أكبر دولة عربية؟", options:["السعودية","مصر","الجزائر"], answer:0},
+  {q:"أشهر قناة فضائية؟", options:["CBC","ON","Al Jazeera"], answer:2},
+  {q:"أشهر نوع شاي؟", options:["نعناع","اسود","اخضر"], answer:0},
+  {q:"أشهر مكان سياحي؟", options:["الأهرامات","الأقصر","شرم الشيخ"], answer:0},
+  {q:"أشهر متحف؟", options:["المتحف المصري","المتحف القومي","المتحف البريطاني"], answer:0},
+  {q:"أشهر أغنية مصرية؟", options:["بحبك","أنا بنت ناس","نور العين"], answer:2},
+  {q:"أشهر نهر في أفريقيا؟", options:["النيل","الكونغو","الزامبيزي"], answer:0},
+  {q:"أشهر نبات في مصر؟", options:["نخل","بلح","خضار"], answer:0},
+  {q:"أشهر شخصية مصرية؟", options:["أم كلثوم","محمد صلاح","عمر الشريف"], answer:0},
+  {q:"أشهر رياضة فردية؟", options:["تنس","كرة يد","سباحة"], answer:0},
+  {q:"أشهر نوع خبز؟", options:["عيش بلدي","توست","باجيت"], answer:0},
+  {q:"أشهر موسيقي عربي؟", options:["محمد عبد الوهاب","فيروز","كاظم الساهر"], answer:0},
+  {q:"أشهر يوم وطني؟", options:["عيد الثورة","عيد الفطر","عيد الميلاد"], answer:0},
+  {q:"أشهر طائر في العالم؟", options:["نسر","حمامة","صقر"], answer:1},
+  {q:"أشهر جبل في مصر؟", options:["جبل سانت كاترين","جبل موسى","جبل الطور"], answer:0},
+  {q:"أشهر مدينة جامعية؟", options:["القاهرة","الإسكندرية","أسيوط"], answer:0},
+  {q:"أشهر نوع لعبة فيديو؟", options:["فورت نايت","فيفا","ماين كرافت"], answer:2},
+  {q:"أشهر فاكهة في الصيف؟", options:["مانجو","برتقال","تفاح"], answer:0},
+  {q:"أشهر وجبة إفطار؟", options:["فول","بيض","بان كيك"], answer:0},
+  {q:"أشهر أكلة بحرية؟", options:["جمبري","سمك","كابوريا"], answer:1},
+  {q:"أشهر نوع تمر؟", options:["أصفر","أسود","بلدي"], answer:2},
+  {q:"أشهر نوع شوكولاتة؟", options:["مارس","توبيرو","جالكسي"], answer:2},
+  {q:"أشهر لعبة ذهنية؟", options:["سودوكو","شطرنج","ليغو"], answer:1},
+  {q:"أشهر كوكب؟", options:["المشتري","المريخ","الأرض"], answer:0},
+  {q:"أشهر نجم؟", options:["شمس","قمر","نجوم"], answer:2},
+  {q:"أشهر كائن بحري؟", options:["سمك","حوت","دلافين"], answer:2},
+  {q:"أشهر شيء مضحك؟", options:["نكت","فيلم","لعب"], answer:0}
+];
+
+const winReplies = ["أيوة كدة يا برنس! 😎", "إجابة في الجون 🔥", "ولله وجبتها صح! 🏆", "إيه الحلاوة دي! 🚀", "عاش يا بطل 👍"];
+const loseReplies = ["لاااا.. ركز شوية 😅", "غلط يا معلم.. تتعوض ❌", "حظ أوفر.. فكر تاني 🤔", "ضيعت نقطة سهلة.. 😂"];
+
+let gameStarted = false;
+let score = 0;
+let current = 0;
+let selectedQuestions = [];
+let usedIndexes = [];
+
+function addMessage(text, sender) {
+    const div = document.createElement('div');
+    div.className = `msg ${sender}`;
+    div.innerText = text;
+    chatWindow.appendChild(div);
+    chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+function getRandomQuestions(num) {
+    const available = allQuestions.map((_, i) => i).filter(i => !usedIndexes.includes(i));
+    if (available.length < num) usedIndexes = [];
+    const selected = [];
+    for (let i = 0; i < Math.min(num, available.length); i++) {
+        const randIndex = Math.floor(Math.random() * available.length);
+        selected.push(allQuestions[available[randIndex]]);
+        usedIndexes.push(available[randIndex]);
+        available.splice(randIndex, 1);
+    }
+    return selected;
+}
+
+function showQuestion() {
+    if (current >= selectedQuestions.length) {
+        addMessage(`الجولة خلصت! نتيجتك: ${score}/${selectedQuestions.length}`, 'bot');
+        addMessage("لو عندك سؤال قولي رقمه (من 1 لـ 78) وأنا هجاوبك، أو اكتب 'يكمل' لجولة جديدة.", 'bot');
+        gameStarted = false;
+        return;
+    }
+
+    const q = selectedQuestions[current];
+    addMessage(q.q, 'bot');
+    q.options.forEach((opt, i) => {
+        const btn = document.createElement('button');
+        btn.className = "option-btn";
+        btn.innerText = opt;
+        btn.onclick = () => checkAnswer(i);
+        chatWindow.appendChild(btn);
+    });
+    chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+function checkAnswer(i) {
+    const q = selectedQuestions[current];
+    const buttons = document.querySelectorAll(".option-btn");
+    buttons.forEach(b => b.remove());
+
+    if (i === q.answer) {
+        score++;
+        addMessage(winReplies[Math.floor(Math.random() * winReplies.length)], 'bot');
+    } else {
+        addMessage(loseReplies[Math.floor(Math.random() * loseReplies.length)], 'bot');
+    }
+
+    current++;
+    setTimeout(showQuestion, 1000);
+}
+
+function handleInput() {
+    const text = inputField.value.trim();
+    if (!text) return;
+    addMessage(text, 'user');
+    inputField.value = "";
+
+    const lowerText = text.toLowerCase();
+
+    if (!gameStarted && (lowerText === "يلا نلعب" || lowerText === "يكمل" || lowerText === "نلعب")) {
+        gameStarted = true;
+        score = 0;
+        current = 0;
+        selectedQuestions = getRandomQuestions(5);
+        addMessage("بدأنا! وريني شطارتك يا وحش 🏁", 'bot');
+        setTimeout(showQuestion, 500);
+    } else if (!gameStarted) {
+        const num = parseInt(text);
+        if (!isNaN(num) && num > 0 && num <= allQuestions.length) {
+            const q = allQuestions[num - 1];
+            addMessage(`السؤال رقم ${num}: ${q.q}`, 'bot');
+            addMessage(`الإجابة الصحيحة هي: ${q.options[q.answer]} ✅`, 'bot');
+        } else {
+            addMessage("مش فاهمك.. اكتب 'يلا نلعب' عشان نسخن، أو رقم سؤال محدد.", 'bot');
+        }
+    }
+}
+
+window.onload = () => addMessage("أهلاً بك في عالم Pody! 🤖 اكتب 'يلا نلعب' عشان نبدأ.", 'bot');
+</script>
+</body>
+</html>
